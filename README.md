@@ -65,6 +65,77 @@ For more detail — every tick's status, each lesson in a downloaded week, each 
 on Canvas — start the app with `TIMETABLEALERT_LOG=debug` in the environment. The levels are
 `debug`, `info` (the default), `warn`, `error` and `off`.
 
+## Activity monitoring
+
+During school hours the app also keeps a simple record of what is on screen: every **2 minutes**
+it writes down the title of the foreground window and the program it belongs to. Lines taken
+while a lesson is actually running start with `IN-LESSON:` and name the lesson:
+
+```
+IN-LESSON: 2026-12-02 10:14:00 [Maths Higher] chrome | YouTube - Some video
+2026-12-02 12:40:00 msedge | Canvas
+2026-12-02 13:02:00 (no foreground window)
+```
+
+It records only **08:30–16:00 on days that have lessons**, so weekends and holidays are left
+alone. Holidays are only known to a timetable downloaded from the school calendar, which simply
+has no lessons on them; a hand-written weekly timetable has lessons every week, so it would record
+on a holiday weekday too. A lesson with no end time is taken to last an hour, or until the next
+lesson starts if that is sooner.
+
+The record is one file per day, kept for 90 days:
+
+```
+%APPDATA%\TimetableAlert\activity\activity-2026-12-02.log
+```
+
+Window titles go only there, never into the diagnostic log, which only notes when recording
+starts and stops.
+
+### Reading it from another computer
+
+The app serves the record on **TCP port 7123**, on every network interface:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/status` | Whether it is recording right now, the current lesson, and the hours |
+| `GET /api/days` | The days that have a record |
+| `GET /api/activity?date=today` | Matching lines, grouped by day. Parameters: `date` (`yyyy-mm-dd`, `today` or `yesterday`) or `since`/`until`, `q` (case-insensitive text), `inLesson=true`. With no dates, every day is searched |
+
+`scripts/activity.py` is a command-line front end for it. It needs Python 3 and nothing else:
+
+```bash
+./scripts/activity.py --host kids-pc                  # today
+./scripts/activity.py --host kids-pc today --in-lesson
+./scripts/activity.py --host kids-pc day yesterday
+./scripts/activity.py --host kids-pc search youtube --since 2026-11-01
+./scripts/activity.py --host kids-pc days
+./scripts/activity.py --host kids-pc status
+```
+
+`TIMETABLEALERT_HOST` saves typing `--host`, and `--json` prints the raw response.
+`IN-LESSON` lines are shown in red.
+
+**The firewall has to be opened once, as an administrator.** The installer is per-user and
+cannot do it, so run this on the monitored PC from an elevated prompt:
+
+```
+netsh advfirewall firewall add rule name="Timetable Alert activity API" dir=in action=allow protocol=TCP localport=7123 profile=private
+```
+
+`profile=private` keeps it to networks Windows treats as private, such as home. **There is no
+authentication**, so anyone on that network can read the record. It is meant for a trusted
+home LAN only. Never forward the port to the internet.
+
+The hours, port, retention and an on/off switch are in `%APPDATA%\TimetableAlert\settings.json`
+under `"monitoring"`:
+
+```json
+"monitoring": { "enabled": true, "port": 7123, "from": "08:30", "until": "16:00", "retentionDays": 90 }
+```
+
+Changes take effect the next time the app starts.
+
 ## Installing
 
 The MSI on the [releases page](../../releases) installs for the current user only, into

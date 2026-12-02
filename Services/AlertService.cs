@@ -43,6 +43,9 @@ internal sealed class AlertService : IDisposable
     /// <summary>The timetable currently in force.</summary>
     public Timetable Timetable => _schedule.Timetable;
 
+    /// <summary>The schedule built from the timetable in force; replaced whenever the timetable is.</summary>
+    public AlertSchedule Schedule => _schedule;
+
     /// <summary>A short description of the next lesson, for the tray tooltip.</summary>
     public string Status => _status;
 

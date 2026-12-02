@@ -24,6 +24,7 @@ internal sealed partial class MainWindow : Window
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly AlertService _alerts = new();
+    private readonly ActivityMonitor _activity;
 
     /// <summary>Why the timetable is not quite right, shown after the next lesson in the tooltip.</summary>
     private string? _note;
@@ -32,10 +33,23 @@ internal sealed partial class MainWindow : Window
     {
         InitializeComponent();
 
-        _alerts.StatusChanged += (_, status) => Dispatcher.BeginInvoke(() => ShowInTooltip(status));
-        Closed += (_, _) => _alerts.Dispose();
+        _activity = new ActivityMonitor(() => _alerts.Schedule, _settings.Monitoring);
 
-        Loaded += (_, _) => LoadAtStartup();
+        _alerts.StatusChanged += (_, status) => Dispatcher.BeginInvoke(() => ShowInTooltip(status));
+        Closed += (_, _) =>
+        {
+            _activity.Dispose();
+            _alerts.Dispose();
+        };
+
+        Loaded += (_, _) =>
+        {
+            LoadAtStartup();
+
+            // A cached or file timetable is in place by now (only a download is still pending),
+            // so the first sample need not wait the full interval.
+            _activity.SampleNow();
+        };
     }
 
     /// <summary>
@@ -313,6 +327,7 @@ internal sealed partial class MainWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e)
     {
         Log.Info("Exit chosen from the tray menu");
+        _activity.Dispose();
         _alerts.Dispose();
         Application.Current.Shutdown();
     }

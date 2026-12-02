@@ -168,6 +168,59 @@ public sealed class AlertSchedule
     }
 
     /// <summary>
+    /// The lesson running at <paramref name="now"/>, if any: one that has started and not yet
+    /// ended. A lesson with no end time is taken to last <see cref="AssumedLessonLength"/>, or
+    /// until the next lesson starts if that comes sooner. Where lessons overlap, the one that
+    /// started most recently wins.
+    /// </summary>
+    /// <param name="now">The current local time.</param>
+    public LessonOccurrence? LessonAt(DateTime now)
+    {
+        var date = now.Date;
+        var day = Occurring(DateOnly.FromDateTime(now));
+        LessonOccurrence? running = null;
+
+        for (var i = 0; i < day.Count; i++)
+        {
+            var (lesson, index) = day[i];
+            var startsAt = date.Add(lesson.Start.ToTimeSpan());
+            if (startsAt > now)
+            {
+                break;
+            }
+
+            var endsAt = lesson.End is { } end
+                ? date.Add(end.ToTimeSpan())
+                : AssumedEnd(day, i, date, startsAt);
+
+            if (now < endsAt)
+            {
+                running = new LessonOccurrence(lesson, index, startsAt);
+            }
+        }
+
+        return running;
+    }
+
+    /// <summary>How long a lesson is taken to last when the timetable gives no end time.</summary>
+    public static TimeSpan AssumedLessonLength { get; } = TimeSpan.FromMinutes(60);
+
+    private static DateTime AssumedEnd(List<(Lesson Lesson, int Index)> day, int position, DateTime date, DateTime startsAt)
+    {
+        var endsAt = startsAt + AssumedLessonLength;
+        for (var j = position + 1; j < day.Count; j++)
+        {
+            var nextStart = date.Add(day[j].Lesson.Start.ToTimeSpan());
+            if (nextStart > startsAt)
+            {
+                return nextStart < endsAt ? nextStart : endsAt;
+            }
+        }
+
+        return endsAt;
+    }
+
+    /// <summary>
     /// Decides whether a warning is due right now, given the ones already shown.
     /// </summary>
     /// <remarks>

@@ -49,6 +49,13 @@ full MSBuild build the installer. The solution is for Visual Studio, which handl
     `%APPDATA%\TimetableAlert\logs`, written to by both halves of the app. It lives in Core so
     the feed can log too. `Log.Redact` cuts a URL back to its host because the feed address is a
     bearer token in full — the token is in the *path*, so stripping the query would not be enough.
+  - `Monitoring/` — foreground-activity recording. `MonitoringRules.IsActive` (school hours on a
+    day with lessons, asked via the `DateOnly` overload), `AlertSchedule.LessonAt` (which lesson is
+    running; no end time means an hour, cut short by the next lesson), `ActivityLine` (the
+    `IN-LESSON:` line format), `ActivityLog` (daily files, 90-day prune) and `ActivityQuery` are
+    pure and tested. `ActivityServer` is a hand-rolled GET-only HTTP server on `TcpListener`,
+    **not** `HttpListener`: the latter needs an admin URL ACL to bind beyond localhost, and the
+    install is per-user with no UAC. Its `Respond(method, target)` is the testable core.
   - `TimetableFreshness.IsStale` holds the re-download rule; `TimetableWriter` renders a timetable
     back out in the format `TimetableLoader` reads, which is what makes the cache file work.
 - **TimetableAlert** (`net10.0-windows`, WPF `WinExe`) — `App.xaml` sets
@@ -66,6 +73,10 @@ full MSBuild build the installer. The solution is for Visual Studio, which handl
   - `Services/CredentialStore` — `advapi32` P/Invoke for Windows Credential Manager. The calendar
     feed URL lives there as well as the parent login: the URL carries its own token, so it is a
     password in all but name.
+  - `Services/ActivityMonitor` — a two-minute `DispatcherTimer` that samples
+    `Monitoring/ForegroundWindow` (user32 P/Invoke) into the activity log, and owns the
+    `ActivityServer` (port 7123, settings under `"monitoring"` in `settings.json`). Window titles go
+    only to the activity log, never to `Log`. `scripts/activity.py` is the client.
   - `Overlay/` — `OverlayManager` keeps one `OverlayWindow` per monitor and shows them together.
   - `App.xaml.cs` points the log at `%APPDATA%\TimetableAlert\logs` before anything else runs,
     and hooks the unhandled-exception and power-mode events into it; **View logs** on the tray

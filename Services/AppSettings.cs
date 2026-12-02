@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using TimetableAlert.Core.Diagnostics;
 using TimetableAlert.Core.Feed;
+using TimetableAlert.Core.Monitoring;
 
 namespace TimetableAlert.Services;
 
@@ -17,6 +18,9 @@ internal sealed class AppSettings
     /// the feed URL and the Canvas login are secrets and live in Credential Manager instead.
     /// </summary>
     public FeedSettings? Feed { get; set; }
+
+    /// <summary>Foreground-activity recording and the API that serves it.</summary>
+    public MonitoringSettings Monitoring { get; set; } = new();
 
     /// <summary>The folder holding the settings file: %APPDATA%\TimetableAlert.</summary>
     public static string SettingsFolder { get; } = Path.Combine(
@@ -89,6 +93,28 @@ internal sealed class FeedSettings
         TeachersByCourseId = new Dictionary<string, string>(
             Teachers ?? new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.Ordinal),
     };
+}
+
+/// <summary>
+/// When foreground activity is recorded and where it is served. Read once at startup, so a
+/// change here takes effect the next time the app starts.
+/// </summary>
+internal sealed class MonitoringSettings
+{
+    /// <summary>Whether activity is recorded and served at all.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The TCP port the activity API listens on.</summary>
+    public int Port { get; set; } = ActivityServer.DefaultPort;
+
+    /// <summary>Start of the recorded hours, <c>HH:mm</c>.</summary>
+    public string From { get; set; } = "08:30";
+
+    /// <summary>End of the recorded hours, <c>HH:mm</c>, exclusive.</summary>
+    public string Until { get; set; } = "16:00";
+
+    /// <summary>How many days of activity are kept.</summary>
+    public int RetentionDays { get; set; } = ActivityLog.DefaultRetentionDays;
 }
 
 /// <summary>Source-generated JSON contract for <see cref="AppSettings"/>.</summary>
