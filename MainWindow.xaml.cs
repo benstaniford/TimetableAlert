@@ -33,7 +33,9 @@ internal sealed partial class MainWindow : Window
     {
         InitializeComponent();
 
-        _activity = new ActivityMonitor(() => _alerts.Schedule, _settings.Monitoring);
+        _activity = new ActivityMonitor(() => _alerts.Schedule, _settings.Monitoring, _alerts.ShowCameraWarning);
+        CameraMonitoringItem.IsChecked = _activity.Camera.Enabled;
+        CameraMonitoringItem.IsEnabled = _activity.Camera.CanEnable;
 
         _alerts.StatusChanged += (_, status) => Dispatcher.BeginInvoke(() => ShowInTooltip(status));
         Closed += (_, _) =>
@@ -288,6 +290,17 @@ internal sealed partial class MainWindow : Window
     }
 
     private void TestOverlay_Click(object sender, RoutedEventArgs e) => _alerts.ShowTestBanner();
+
+    /// <summary>Switches camera watching on or off and remembers the choice for the next start.</summary>
+    private void CameraMonitoring_Click(object sender, RoutedEventArgs e)
+    {
+        _activity.Camera.Enabled = CameraMonitoringItem.IsChecked;
+        CameraMonitoringItem.IsChecked = _activity.Camera.Enabled;
+
+        _settings.Monitoring.Camera ??= new CameraSettings();
+        _settings.Monitoring.Camera.Enabled = _activity.Camera.Enabled;
+        _settings.Save();
+    }
 
     /// <summary>
     /// Opens the log in Notepad. Writing a line first means there is always a file to open, even

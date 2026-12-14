@@ -28,6 +28,7 @@ internal sealed class ActivityMonitor : IDisposable
     private readonly ActivityLog _log;
     private readonly DispatcherTimer _timer;
     private readonly ActivityServer? _server;
+    private readonly CameraMonitor _camera;
 
     /// <summary>Whether the last tick recorded; written on the UI thread, read by the server.</summary>
     private volatile bool _recording;
@@ -35,10 +36,14 @@ internal sealed class ActivityMonitor : IDisposable
     /// <summary>The subject of the lesson at the last tick, for the status report.</summary>
     private volatile string? _lesson;
 
-    public ActivityMonitor(Func<AlertSchedule> schedule, MonitoringSettings settings)
+    /// <param name="schedule">The schedule in force, asked afresh each tick.</param>
+    /// <param name="settings">The monitoring settings.</param>
+    /// <param name="warnCamera">Shows the camera-off warning for the named lesson; false if it could not be shown.</param>
+    public ActivityMonitor(Func<AlertSchedule> schedule, MonitoringSettings settings, Func<string, bool> warnCamera)
     {
         ArgumentNullException.ThrowIfNull(schedule);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(warnCamera);
 
         _schedule = schedule;
         _settings = settings;
@@ -48,6 +53,8 @@ internal sealed class ActivityMonitor : IDisposable
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Interval };
         _timer.Tick += (_, _) => Tick(DateTime.Now);
+
+        _camera = new CameraMonitor(schedule, settings, _from, _until, warnCamera);
 
         if (!settings.Enabled)
         {
@@ -76,9 +83,15 @@ internal sealed class ActivityMonitor : IDisposable
     /// <summary>Where the daily activity files live: %APPDATA%\TimetableAlert\activity.</summary>
     public static string Folder { get; } = Path.Combine(AppSettings.SettingsFolder, "activity");
 
+    /// <summary>The camera watcher, for the tray menu's on/off switch.</summary>
+    public CameraMonitor Camera => _camera;
+
     /// <summary>Takes a sample straight away, so the record does not wait two minutes after startup.</summary>
     public void SampleNow()
     {
+        // Camera first, so the first activity line already knows whether it is on.
+        _camera.CheckNow();
+
         if (_settings.Enabled)
         {
             Tick(DateTime.Now);
@@ -88,6 +101,7 @@ internal sealed class ActivityMonitor : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _camera.Dispose();
         _server?.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -115,7 +129,7 @@ internal sealed class ActivityMonitor : IDisposable
         _lesson = lesson?.Lesson.Subject;
 
         var sample = ForegroundWindow.Capture();
-        _log.Append(DateOnly.FromDateTime(now), ActivityLine.Format(now, lesson, sample?.Process, sample?.Title));
+        _log.Append(DateOnly.FromDateTime(now), ActivityLine.Format(now, lesson, sample?.Process, sample?.Title, _camera.IsOn));
     }
 
     /// <summary>The status report; called from the server's thread, so reads only volatile state.</summary>
@@ -133,7 +147,8 @@ internal sealed class ActivityMonitor : IDisposable
             _lesson,
             _from.ToString("HH:mm", CultureInfo.InvariantCulture),
             _until.ToString("HH:mm", CultureInfo.InvariantCulture),
-            (int)Interval.TotalSeconds);
+            (int)Interval.TotalSeconds,
+            _camera.Status);
     }
 
     private static TimeOnly ParseTime(string? text, TimeOnly fallback)

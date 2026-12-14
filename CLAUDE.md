@@ -56,6 +56,11 @@ full MSBuild build the installer. The solution is for Visual Studio, which handl
     pure and tested. `ActivityServer` is a hand-rolled GET-only HTTP server on `TcpListener`,
     **not** `HttpListener`: the latter needs an admin URL ACL to bind beyond localhost, and the
     install is per-user with no UAC. Its `Respond(method, target)` is the testable core.
+  - Camera: `CameraUsage` (which apps hold the webcam, from the consent store's
+    `LastUsedTimeStart`/`Stop` — stop 0 means in use now) and `CameraWarningRule` (grace period,
+    then every N minutes, timed from the later of lesson start and camera-off) are pure and tested.
+    In-lesson activity lines carry `[camera on]`/`[camera off]` after the lesson tag. The
+    ollie-monitor skill's `fetch_activity.py` parses that line format too, so keep the two in step.
   - `TimetableFreshness.IsStale` holds the re-download rule; `TimetableWriter` renders a timetable
     back out in the format `TimetableLoader` reads, which is what makes the cache file work.
 - **TimetableAlert** (`net10.0-windows`, WPF `WinExe`) — `App.xaml` sets
@@ -77,6 +82,11 @@ full MSBuild build the installer. The solution is for Visual Studio, which handl
     `Monitoring/ForegroundWindow` (user32 P/Invoke) into the activity log, and owns the
     `ActivityServer` (port 7123, settings under `"monitoring"` in `settings.json`). Window titles go
     only to the activity log, never to `Log`. `scripts/activity.py` is the client.
+  - `Services/CameraMonitor` — owned by `ActivityMonitor`; a 30-second timer that reads
+    `Monitoring/CameraState` (HKCU registry, no P/Invoke), logs changes, and asks
+    `AlertService.ShowCameraWarning` for the banner, which declines while another banner is up.
+    Its `Enabled` is flipped at runtime by the **Camera monitoring** tray item, which saves
+    `monitoring.camera.enabled`. Off, it reports `disabled` in `/api/status`.
   - `Overlay/` — `OverlayManager` keeps one `OverlayWindow` per monitor and shows them together.
   - `App.xaml.cs` points the log at `%APPDATA%\TimetableAlert\logs` before anything else runs,
     and hooks the unhandled-exception and power-mode events into it; **View logs** on the tray

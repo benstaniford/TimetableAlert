@@ -25,6 +25,7 @@
                     <Separator/>
                     <MenuItem Header="_Today's lessons" Click="TodaysLessons_Click"/>
                     <MenuItem Header="Test _overlay" Click="TestOverlay_Click"/>
+                    <MenuItem x:Name="CameraMonitoringItem" Header="_Camera monitoring" IsCheckable="True" Click="CameraMonitoring_Click"/>
                     <Separator/>
                     <MenuItem Header="_View logs" Click="ViewLogs_Click"/>
                     <MenuItem Header="_About" Click="About_Click"/>

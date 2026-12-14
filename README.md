@@ -72,7 +72,7 @@ it writes down the title of the foreground window and the program it belongs to.
 while a lesson is actually running start with `IN-LESSON:` and name the lesson:
 
 ```
-IN-LESSON: 2026-12-02 10:14:00 [Maths Higher] chrome | YouTube - Some video
+IN-LESSON: 2026-12-02 10:14:00 [Maths Higher] [camera off] chrome | YouTube - Some video
 2026-12-02 12:40:00 msedge | Canvas
 2026-12-02 13:02:00 (no foreground window)
 ```
@@ -91,6 +91,25 @@ The record is one file per day, kept for 90 days:
 
 Window titles go only there, never into the diagnostic log, which only notes when recording
 starts and stops.
+
+### Camera
+
+During a lesson the app also checks every 30 seconds whether the webcam is in use. In-lesson lines
+are tagged `[camera on]` or `[camera off]`, `/api/status` reports `"camera": "on (MSTeams)"` or
+`"off"`, and every change goes into the diagnostic log with the name of the app holding the camera.
+If the camera is still off **3 minutes** into a lesson, or 3 minutes after it was switched off, a
+red **📷 CAMERA OFF** banner appears for a few seconds, and again **every 10 minutes** for as long
+as it stays off. A lesson warning or countdown already on screen takes priority.
+
+**Camera monitoring** on the tray menu switches all of this on and off, and the choice is saved
+in the settings. Switching it off is written to the diagnostic log as a warning, and
+`/api/status` then reports `"camera": "disabled"`. Anyone at the PC can use the tray menu, so check that field if you rely on the camera check.
+
+It uses the same record Windows keeps to light the camera icon in the notification area
+(`HKCU\...\CapabilityAccessManager\ConsentStore\webcam`), so it needs no extra permissions.
+Teams, Zoom and Meet let go of the camera when video is switched off, so this follows the
+camera button in the call. It cannot tell whether the lens is covered. Any app using the camera
+counts, including the Windows Camera app, which is why the log names the app.
 
 ### Reading it from another computer
 
@@ -131,7 +150,10 @@ The hours, port, retention and an on/off switch are in `%APPDATA%\TimetableAlert
 under `"monitoring"`:
 
 ```json
-"monitoring": { "enabled": true, "port": 7123, "from": "08:30", "until": "16:00", "retentionDays": 90 }
+"monitoring": {
+  "enabled": true, "port": 7123, "from": "08:30", "until": "16:00", "retentionDays": 90,
+  "camera": { "enabled": true, "graceMinutes": 3, "warnEveryMinutes": 10 }
+}
 ```
 
 Changes take effect the next time the app starts.
