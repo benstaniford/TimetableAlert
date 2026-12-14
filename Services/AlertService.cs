@@ -117,6 +117,25 @@ internal sealed class AlertService : IDisposable
         _hideBannerAt = now.AddSeconds(seconds);
     }
 
+    /// <summary>
+    /// Shows the camera-off warning for a few seconds. A banner already on screen wins — a lesson
+    /// warning or countdown is more urgent, and the camera will be checked again shortly.
+    /// </summary>
+    /// <param name="subject">The lesson running with the camera off.</param>
+    /// <returns>Whether the warning was shown.</returns>
+    public bool ShowCameraWarning(string subject)
+    {
+        if (_countingDownTo is not null || _overlays.IsVisible)
+        {
+            Log.Debug("Camera warning: held back, another banner is on screen");
+            return false;
+        }
+
+        _overlays.Show("📷 CAMERA OFF", subject, "Turn your camera on for the lesson");
+        _hideBannerAt = DateTime.Now.AddSeconds(_schedule.Timetable.Alerts.FirstWarningSeconds);
+        return true;
+    }
+
     /// <summary>Today's lessons, formatted one per line for the tray menu.</summary>
     public string DescribeToday(DateTime now)
     {

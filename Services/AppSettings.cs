@@ -115,6 +115,25 @@ internal sealed class MonitoringSettings
 
     /// <summary>How many days of activity are kept.</summary>
     public int RetentionDays { get; set; } = ActivityLog.DefaultRetentionDays;
+
+    /// <summary>Whether, and how insistently, the webcam is watched during lessons.</summary>
+    public CameraSettings? Camera { get; set; } = new();
+}
+
+/// <summary>
+/// Webcam watching during lessons, under <c>"camera"</c> in <c>"monitoring"</c>. Only runs while
+/// monitoring as a whole is enabled.
+/// </summary>
+internal sealed class CameraSettings
+{
+    /// <summary>Whether the camera is watched, logged and warned about.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>How long the camera may be off in a lesson before the first warning.</summary>
+    public int GraceMinutes { get; set; } = 3;
+
+    /// <summary>How often the warning repeats while the camera stays off.</summary>
+    public int WarnEveryMinutes { get; set; } = 10;
 }
 
 /// <summary>Source-generated JSON contract for <see cref="AppSettings"/>.</summary>

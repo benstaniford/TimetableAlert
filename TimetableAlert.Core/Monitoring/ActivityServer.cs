@@ -18,6 +18,10 @@ namespace TimetableAlert.Core.Monitoring;
 /// <param name="From">Start of the recorded hours, <c>HH:mm</c>.</param>
 /// <param name="Until">End of the recorded hours, <c>HH:mm</c>.</param>
 /// <param name="IntervalSeconds">How often a sample is taken.</param>
+/// <param name="Camera">
+/// During a lesson, whether the webcam is in use: <c>on (MSTeams)</c> naming the apps, or
+/// <c>off</c>. Null outside a lesson or when the camera is not watched.
+/// </param>
 public sealed record ActivityStatus(
     string Version,
     string Machine,
@@ -27,7 +31,8 @@ public sealed record ActivityStatus(
     string? Lesson,
     string From,
     string Until,
-    int IntervalSeconds);
+    int IntervalSeconds,
+    string? Camera = null);
 
 /// <summary>What <c>GET /api/days</c> reports.</summary>
 /// <param name="Days">Every day with a record, oldest first, as <c>yyyy-MM-dd</c>.</param>

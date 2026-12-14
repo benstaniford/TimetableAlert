@@ -155,6 +155,123 @@ public class ActivityLineTests
     {
         Assert.Equal("2026-12-02 10:14:00 (no foreground window)", ActivityLine.Format(At, null, null, null));
     }
+
+    [Theory]
+    [InlineData(true, "IN-LESSON: 2026-12-02 10:14:00 [Maths Higher] [camera on] msteams | Meeting")]
+    [InlineData(false, "IN-LESSON: 2026-12-02 10:14:00 [Maths Higher] [camera off] msteams | Meeting")]
+    public void Format_TagsTheCameraInALesson(bool cameraOn, string expected)
+    {
+        var lesson = new LessonOccurrence(new Lesson(DayOfWeek.Wednesday, new TimeOnly(10, 0), null, "Maths Higher", null), 0, At.Date.AddHours(10));
+
+        Assert.Equal(expected, ActivityLine.Format(At, lesson, "msteams", "Meeting", cameraOn));
+    }
+
+    [Fact]
+    public void Format_NoCameraTagWhenUnknown()
+    {
+        var lesson = new LessonOccurrence(new Lesson(DayOfWeek.Wednesday, new TimeOnly(10, 0), null, "Maths Higher", null), 0, At.Date.AddHours(10));
+
+        Assert.Equal("IN-LESSON: 2026-12-02 10:14:00 [Maths Higher] chrome | Canvas", ActivityLine.Format(At, lesson, "chrome", "Canvas", null));
+    }
+
+    [Fact]
+    public void Format_NoCameraTagOutsideALesson()
+    {
+        Assert.Equal("2026-12-02 10:14:00 chrome | Canvas", ActivityLine.Format(At, null, "chrome", "Canvas", false));
+    }
+}
+
+public class CameraUsageTests
+{
+    private const string Chrome = "C:#Program Files#Google#Chrome#Application#chrome.exe";
+
+    [Fact]
+    public void InUseBy_StartedAndNotStoppedIsInUse()
+    {
+        Assert.Equal(new[] { "chrome" }, CameraUsage.InUseBy([new CameraEntry(Chrome, 133_000_000_000_000_000, 0)]));
+    }
+
+    [Fact]
+    public void InUseBy_StoppedIsNotInUse()
+    {
+        Assert.Empty(CameraUsage.InUseBy([new CameraEntry(Chrome, 133_000_000_000_000_000, 133_000_000_100_000_000)]));
+    }
+
+    [Fact]
+    public void InUseBy_NeverStartedIsNotInUse()
+    {
+        Assert.Empty(CameraUsage.InUseBy([new CameraEntry(Chrome, 0, 0)]));
+    }
+
+    [Fact]
+    public void InUseBy_NamesEveryAppOnceInOrder()
+    {
+        var entries = new[]
+        {
+            new CameraEntry("MSTeams_8wekyb3d8bbwe", 5, 0),
+            new CameraEntry(Chrome, 5, 0),
+            new CameraEntry("C:#Users#ollie#AppData#Local#Google#Chrome#Application#chrome.exe", 5, 0),
+            new CameraEntry("Microsoft.WindowsCamera_8wekyb3d8bbwe", 5, 9),
+        };
+
+        Assert.Equal(new[] { "chrome", "MSTeams" }, CameraUsage.InUseBy(entries));
+    }
+
+    [Theory]
+    [InlineData(Chrome, "chrome")]
+    [InlineData("C:#Program Files#Zoom#bin#Zoom.EXE", "Zoom")]
+    [InlineData("MSTeams_8wekyb3d8bbwe", "MSTeams")]
+    [InlineData("Microsoft.WindowsCamera_8wekyb3d8bbwe", "Microsoft.WindowsCamera")]
+    [InlineData("Plain", "Plain")]
+    public void ShortName_IsReadable(string keyName, string expected)
+    {
+        Assert.Equal(expected, CameraUsage.ShortName(keyName));
+    }
+}
+
+public class CameraWarningRuleTests
+{
+    private static readonly DateTime LessonStart = new(2026, 12, 2, 10, 0, 0);
+    private static readonly TimeSpan Grace = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan Every = TimeSpan.FromMinutes(10);
+
+    private static bool IsDue(double minutesIn, double offSinceMinutes, double? lastWarnedMinutes) =>
+        CameraWarningRule.IsDue(
+            LessonStart.AddMinutes(minutesIn),
+            LessonStart,
+            LessonStart.AddMinutes(offSinceMinutes),
+            lastWarnedMinutes is { } warned ? LessonStart.AddMinutes(warned) : null,
+            Grace,
+            Every);
+
+    [Fact]
+    public void NotDueWithinTheGracePeriod() => Assert.False(IsDue(2.9, 0, null));
+
+    [Fact]
+    public void DueOnceTheGracePeriodIsUp() => Assert.True(IsDue(3, 0, null));
+
+    [Fact]
+    public void GraceCountsFromTheLessonStartWhenOffBeforeIt() => Assert.False(IsDue(2, -30, null));
+
+    [Fact]
+    public void NotRepeatedBeforeTheInterval() => Assert.False(IsDue(12.9, 0, 3));
+
+    [Fact]
+    public void RepeatedOnceTheIntervalIsUp() => Assert.True(IsDue(13, 0, 3));
+
+    [Fact]
+    public void TurningItOffMidLessonEarnsAFreshGracePeriod()
+    {
+        Assert.False(IsDue(22, 20, 3));
+        Assert.True(IsDue(23, 20, 3));
+    }
+
+    [Fact]
+    public void AWarningFromBeforeThisStretchDoesNotDelayTheNext()
+    {
+        // Warned at 3, camera came on, went off again at 5: due at 8, not 13.
+        Assert.True(IsDue(8, 5, 3));
+    }
 }
 
 public sealed class ActivityLogTests : IDisposable
